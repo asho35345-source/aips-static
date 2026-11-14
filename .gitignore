@@ -1,0 +1,7 @@
+node_modules/
+desktop/app-web/
+desktop/dist/
+android/www/
+android/android/
+web/downloads/*.apk
+web/downloads/*.exe

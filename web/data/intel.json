@@ -1,0 +1,239 @@
+{
+ "mitre": {
+  "DoS": {
+   "title": "Denial of Service (DoS / DDoS)",
+   "tactics": [
+    "Impact (TA0040)"
+   ],
+   "techniques": [
+    {
+     "id": "T1498",
+     "name": "Network Denial of Service",
+     "sub": "Direct Network Flood & Reflection"
+    },
+    {
+     "id": "T1499",
+     "name": "Endpoint Denial of Service",
+     "sub": "Service Exhaustion & Resource Starvation"
+    }
+   ],
+   "threat_actors": [
+    "Killnet",
+    "Lazarus Group (HIDDEN COBRA)",
+    "Anonymous Sudan"
+   ],
+   "cves": [
+    "CVE-2023-44487 (HTTP/2 Rapid Reset)",
+    "CVE-2022-26377 (Apache HTTP Server DoS)",
+    "CVE-2021-44228 (Log4j DoS)"
+   ],
+   "mitre_url": "https://attack.mitre.org/tactics/TA0040/",
+   "defense_strategy": [
+    "Deploy stateless perimeter SYN cookies to defeat SYN floods.",
+    "Enforce upstream BGP Anycast scrubbing and rate-limiting at edge routers.",
+    "Configure automatic connection drops via inline AI Prevention rules."
+   ],
+   "radar": [
+    9,
+    2,
+    8,
+    9,
+    9
+   ]
+  },
+  "Probe": {
+   "title": "Reconnaissance & Network Probing",
+   "tactics": [
+    "Reconnaissance (TA0043)",
+    "Discovery (TA0007)"
+   ],
+   "techniques": [
+    {
+     "id": "T1595",
+     "name": "Active Scanning",
+     "sub": "Scanning IP Blocks & Vulnerability Scanning"
+    },
+    {
+     "id": "T1046",
+     "name": "Network Service Discovery",
+     "sub": "Port Scanning & Service Fingerprinting"
+    }
+   ],
+   "threat_actors": [
+    "APT28 (Fancy Bear)",
+    "Sandworm Team",
+    "Turla"
+   ],
+   "cves": [
+    "CVE-2020-0796 (SMBGhost Scanner targets)",
+    "CVE-2021-34473 (ProxyShell Recon)"
+   ],
+   "mitre_url": "https://attack.mitre.org/tactics/TA0043/",
+   "defense_strategy": [
+    "Drop silent probe packets without responding with ICMP Port Unreachable.",
+    "Deploy decoy honeypots to attract and blacklist scanning source addresses.",
+    "Enforce strict firewall ingress ACLs and disable banner disclosures on web/SSH servers."
+   ],
+   "radar": [
+    4,
+    7,
+    9,
+    6,
+    3
+   ]
+  },
+  "R2L": {
+   "title": "Remote to Local (R2L) / Initial Access",
+   "tactics": [
+    "Initial Access (TA0001)",
+    "Credential Access (TA0006)",
+    "Lateral Movement (TA0008)"
+   ],
+   "techniques": [
+    {
+     "id": "T1110",
+     "name": "Brute Force",
+     "sub": "Password Guessing & Spraying"
+    },
+    {
+     "id": "T1190",
+     "name": "Exploit Public-Facing Application",
+     "sub": "Web/FTP/SSH Remote Abuse"
+    },
+    {
+     "id": "T1078",
+     "name": "Valid Accounts",
+     "sub": "Compromised Credentials"
+    }
+   ],
+   "threat_actors": [
+    "FIN7",
+    "Wizard Spider",
+    "Scattered Spider",
+    "APT29 (Cozy Bear)"
+   ],
+   "cves": [
+    "CVE-2023-3519 (Citrix ADC RCE)",
+    "CVE-2024-21887 (Ivanti Connect Secure)",
+    "CVE-2023-46805"
+   ],
+   "mitre_url": "https://attack.mitre.org/tactics/TA0001/",
+   "defense_strategy": [
+    "Enforce Multi-Factor Authentication (MFA / FIDO2) across all exposed interfaces.",
+    "Implement automated account lockout and progressive IP tarpitting.",
+    "Isolate compromised session cookies and immediately rotate session secrets."
+   ],
+   "radar": [
+    8,
+    8,
+    6,
+    5,
+    6
+   ]
+  },
+  "U2R": {
+   "title": "User to Root (U2R) / Privilege Escalation",
+   "tactics": [
+    "Privilege Escalation (TA0004)",
+    "Execution (TA0002)",
+    "Defense Evasion (TA0005)"
+   ],
+   "techniques": [
+    {
+     "id": "T1068",
+     "name": "Exploitation for Privilege Escalation",
+     "sub": "Local Buffer Overflows & Kernel Exploit"
+    },
+    {
+     "id": "T1548",
+     "name": "Abuse Elevation Control Mechanism",
+     "sub": "Sudo Caching / Setuid Abuse"
+    },
+    {
+     "id": "T1055",
+     "name": "Process Injection",
+     "sub": "Memory Injection into Elevated Daemon"
+    }
+   ],
+   "threat_actors": [
+    "Equation Group",
+    "Volt Typhoon",
+    "BlackCat (ALPHV)",
+    "DarkSide"
+   ],
+   "cves": [
+    "CVE-2021-3156 (Baron Samedit Sudo Buffer Overflow)",
+    "CVE-2024-1086 (Linux Kernel nf_tables LPE)",
+    "CVE-2022-0847 (Dirty Pipe)"
+   ],
+   "mitre_url": "https://attack.mitre.org/tactics/TA0004/",
+   "defense_strategy": [
+    "Isolate the host instantly from the internal LAN to prevent lateral spread.",
+    "Apply kernel address-space layout randomization (KASLR) and stack canaries.",
+    "Enforce mandatory access controls with SELinux or AppArmor profiles in enforcing mode."
+   ],
+   "radar": [
+    10,
+    9,
+    3,
+    7,
+    7
+   ]
+  }
+ },
+ "cves": [
+  {
+   "CVE": "CVE-2023-44487",
+   "Type": "DoS",
+   "CVSS": "7.5 (High)",
+   "Affected": "HTTP/2 Servers",
+   "Mitigation": "Enforce HTTP/2 RST stream limits and perimeter rate-limiting."
+  },
+  {
+   "CVE": "CVE-2024-1086",
+   "Type": "U2R",
+   "CVSS": "7.8 (High)",
+   "Affected": "Linux Kernel nf_tables",
+   "Mitigation": "Patch kernel or disable unprivileged user namespaces."
+  },
+  {
+   "CVE": "CVE-2023-3519",
+   "Type": "R2L",
+   "CVSS": "9.8 (Critical)",
+   "Affected": "Citrix NetScaler Gateway",
+   "Mitigation": "Apply security hotfix immediately and isolate external interfaces."
+  },
+  {
+   "CVE": "CVE-2021-3156",
+   "Type": "U2R",
+   "CVSS": "7.8 (High)",
+   "Affected": "Sudo Baron Samedit",
+   "Mitigation": "Upgrade sudo binary and restrict sudoers file privileges."
+  },
+  {
+   "CVE": "CVE-2020-0796",
+   "Type": "Probe / RCE",
+   "CVSS": "10.0 (Critical)",
+   "Affected": "SMBv3 Compression",
+   "Mitigation": "Block port 445 at perimeter and apply Microsoft KB update."
+  }
+ ],
+ "playbooks": [
+  {
+   "title": "1. Preparation",
+   "text": "Deploy AI Prevention System agents, train baselines, establish perimeter firewall ACLs and incident escalation channels."
+  },
+  {
+   "title": "2. Detection & Analysis",
+   "text": "Inspect packet metrics, cross-reference top contributing features, evaluate confidence scores, and verify threat indicators."
+  },
+  {
+   "title": "3. Containment & Eradication",
+   "text": "Trigger automated IP drop, execute generated iptables/Windows netsh rules, quarantine infected hosts, and revoke session tokens."
+  },
+  {
+   "title": "4. Post-Incident Recovery",
+   "text": "Export forensic report, update training dataset with newly discovered variants, and audit active quarantine rules."
+  }
+ ]
+}

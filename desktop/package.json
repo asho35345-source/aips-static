@@ -1,0 +1,27 @@
+{
+  "name": "aips-desktop",
+  "version": "3.0.0",
+  "description": "AI Prevention System — desktop app (Windows / Linux / macOS)",
+  "author": "AIPS",
+  "main": "main.js",
+  "scripts": {
+    "prepare:web": "node scripts/copy-web.mjs",
+    "start": "npm run prepare:web && electron .",
+    "dist": "npm run prepare:web && electron-builder --win --publish never",
+    "dist:linux": "npm run prepare:web && electron-builder --linux AppImage --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.aips.console",
+    "productName": "AI Prevention System",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "app-web/**/*"],
+    "win": { "target": ["nsis", "portable"], "icon": "build/icon.ico" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "perMachine": false, "artifactName": "AIPS-Setup.exe" },
+    "portable": { "artifactName": "AIPS-Portable.exe" },
+    "linux": { "icon": "build/icon.png", "category": "Security", "artifactName": "AIPS.${ext}" }
+  }
+}

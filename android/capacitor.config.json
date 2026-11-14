@@ -1,0 +1,8 @@
+{
+  "appId": "app.aips.console",
+  "appName": "AIPS",
+  "webDir": "www",
+  "backgroundColor": "#090d18",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": false }
+}

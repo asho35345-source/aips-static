@@ -1,0 +1,70 @@
+name: Build apps (Android APK + Windows EXE)
+# Actions tab → "Build apps" → Run workflow. Produces a GitHub Release with AIPS.apk and AIPS-Setup.exe;
+# the site's download page picks them up automatically (pages.yml sets config.json → repo).
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions: { contents: write }
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Build offline web bundle
+        run: node tools/build-sw.mjs
+      - name: Create Android project
+        working-directory: android
+        run: |
+          npm install --no-audit --no-fund
+          node scripts/prepare.mjs web
+          npx cap add android
+          node scripts/prepare.mjs icons
+          npx cap sync android
+      - name: Assemble debug APK (installable, debug-signed)
+        working-directory: android/android
+        run: ./gradlew assembleDebug --no-daemon
+      - run: cp android/android/app/build/outputs/apk/debug/app-debug.apk AIPS.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: AIPS.apk }
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node tools/build-sw.mjs
+      - name: Build installer + portable exe
+        working-directory: desktop
+        run: |
+          npm install --no-audit --no-fund
+          npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            desktop/dist/AIPS-Setup.exe
+            desktop/dist/AIPS-Portable.exe
+
+  release:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: AIPS build ${{ github.run_number }}
+          make_latest: true
+          files: |
+            out/AIPS.apk
+            out/AIPS-Setup.exe
+            out/AIPS-Portable.exe
