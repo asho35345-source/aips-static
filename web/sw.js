@@ -1,6 +1,6 @@
 /* AIPS service worker — precaches the whole app so it works offline.
  * Bump VERSION on every release (the deploy workflow does it automatically). */
-const VERSION = "aips-b3e1ed04fb";
+const VERSION = "aips-468840dfd5";
 const PRECACHE = [
   "./",
   "css/app.css",
@@ -21,10 +21,14 @@ const PRECACHE = [
   "js/charts.js",
   "js/config.js",
   "js/csv.js",
+  "js/enforce.js",
   "js/engine.js",
   "js/i18n.js",
   "js/log.js",
   "js/md.js",
+  "js/monitor-core.js",
+  "js/monitor-service.js",
+  "js/online.js",
   "js/pages/about.js",
   "js/pages/alerts.js",
   "js/pages/copilot.js",
@@ -34,9 +38,11 @@ const PRECACHE = [
   "js/pages/get.js",
   "js/pages/history.js",
   "js/pages/intel.js",
+  "js/pages/monitor.js",
   "js/pages/prevention.js",
   "js/pages/settings.js",
   "js/pages/stream.js",
+  "js/platform.js",
   "js/report.js",
   "js/samples.js",
   "js/services.js",

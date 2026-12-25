@@ -4,10 +4,13 @@ const { chromium } = await import(process.env.PLAYWRIGHT || "playwright");
 const BASE = process.env.BASE || "http://localhost:8099/";
 const errors = [], fails = []; const ok = (c, m) => { console.log(c ? "  ✓" : "  ✗", m); if (!c) fails.push(m); };
 
+let NET = true;   // the sandbox has no real internet → fake the reachability probe
+const probe = (c) => c.route("**/generate_204*", (r) => (NET ? r.fulfill({ status: 204, body: "" }) : r.abort()));
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true, permissions: ["clipboard-read", "clipboard-write"] });
+await probe(ctx);
 const page = await ctx.newPage();
-page.on("console", (m) => { if (m.type() === "error" && !/status of 404/.test(m.text())) errors.push(`console: ${m.text()}`); });  // 404 = optional downloads/ probe
+page.on("console", (m) => { if (m.type() === "error" && !/status of 404|ERR_INTERNET_DISCONNECTED/.test(m.text())) errors.push(`console: ${m.text()}`); });  // 404 = optional downloads/ probe
 page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
 const go = async (r) => { await page.goto(`${BASE}#/${r}`); await page.waitForSelector("#page > *", { timeout: 8000 }); await page.waitForTimeout(150); };
 const text = () => page.locator("#view").innerText();
@@ -65,12 +68,45 @@ const manifest = await page.evaluate(async () => (await fetch("manifest.webmanif
 await page.waitForFunction(() => navigator.serviceWorker.controller || false, null, { timeout: 8000 }).catch(() => {});
 await page.reload(); await page.waitForSelector("#page > *");
 const sw = await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && r.active); }); ok(sw, "service worker active");
-await ctx.setOffline(true); await page.goto(`${BASE}#/dashboard`); await page.reload(); await page.waitForSelector("text=Total Analyses", { timeout: 8000 }).catch(() => {});
-t = await text(); ok(/Total Analyses/.test(t), "app loads fully OFFLINE (data persisted in IndexedDB)"); if (!/Total Analyses/.test(t)) console.log("   got:", JSON.stringify(t.slice(0, 200)), await page.evaluate(() => localStorage.getItem("aips.settings")));
-await ctx.setOffline(false);
+NET = false; await ctx.setOffline(true); await page.reload(); await page.waitForSelector("#offline-overlay.offline-full", { timeout: 8000 }).catch(() => {});
+ok(await page.locator("#offline-overlay.offline-full").isVisible(), "OFFLINE → full-screen “no internet” screen shown: " + (await page.locator("#offline-overlay h2").innerText().catch(() => "?")));
+NET = true; await ctx.setOffline(false); await page.waitForTimeout(300); await page.click("#offline-retry").catch(() => {}); await page.waitForSelector("#offline-overlay", { state: "hidden", timeout: 12000 }).catch(() => {});
+ok(!(await page.locator("#offline-overlay").isVisible()), "back online → screen disappears");
+await page.evaluate(() => (location.hash = "#/dashboard")); await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("aips.settings") || "{}"); s.require_internet = false; localStorage.setItem("aips.settings", JSON.stringify(s)); });
+NET = false; await ctx.setOffline(true); await page.reload(); await page.waitForSelector("text=Total Analyses", { timeout: 8000 }).catch(() => {});
+t = await text(); ok(/Total Analyses/.test(t), "with “require internet” OFF the app still loads fully offline (cached + IndexedDB)");
+ok(await page.locator("#offline-overlay.offline-banner").isVisible(), "…and shows a slim offline banner");
+NET = true; await ctx.setOffline(false);
+await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("aips.settings")); s.require_internet = true; localStorage.setItem("aips.settings", JSON.stringify(s)); });
+
+console.log("— browser: monitor page explains, download page present");
+await go("monitor"); ok(/desktop app/i.test(await text()), "monitor page (browser) explains it needs the desktop app");
+ok(await page.locator('#nav a[href="#/get"]').count() === 1, "browser nav HAS the install / download entry");
+
+console.log("— installed desktop app (mock native agent): download tab hidden, monitor works");
+const dctx = await browser.newContext({ viewport: { width: 1280, height: 900 } }); await probe(dctx);
+await dctx.addInitScript(() => {
+  let n = 0; const L = [22, 80, 3389].map((p) => ({ proto: "tcp", lAddr: "0.0.0.0", lPort: p, rAddr: "0.0.0.0", rPort: 0, state: "LISTEN" }));
+  window.__blocked = [];
+  window.aipsNative = { platform: "win32",
+    getConnections: async () => { n++; const rows = [...L]; for (let i = 0; i < 40; i++) rows.push({ proto: "tcp", lAddr: "192.168.1.20", lPort: 80, rAddr: "203.0.113.50", rPort: 20000 + i, state: "SYN_RECV" }); rows.push({ proto: "tcp", lAddr: "192.168.1.20", lPort: 50000, rAddr: "142.250.1.1", rPort: 443, state: "ESTABLISHED" }); return rows; },
+    getDrops: async () => [], getInfo: async () => ({ platform: "win32", isAdmin: true }), blockIp: async (ip) => { window.__blocked.push(ip); return { ok: true }; }, unblockIp: async () => ({ ok: true }), enableFirewallLog: async () => ({ ok: true }) };
+});
+const dp = await dctx.newPage(); const derr = []; dp.on("pageerror", (e) => derr.push(e.message));
+await dp.goto(`${BASE}#/monitor`); await dp.waitForSelector("#nav a", { timeout: 8000 });
+ok(await dp.locator('#nav a[href="#/get"]').count() === 0, "desktop app nav has NO install / download entry");
+await dp.goto(`${BASE}#/get`); await dp.waitForTimeout(600); ok(/Security Operations Center/.test(await dp.locator("#view").innerText()), "#/get redirects to the dashboard inside the app");
+await dp.goto(`${BASE}#/monitor`); await dp.waitForSelector("text=Attacks detected on this device", { timeout: 10000 });
+await dp.waitForSelector("text=SYN flood", { timeout: 10000 }); ok(true, "monitor detected the SYN flood from the (mock) real connection table");
+const blocked = await dp.evaluate(() => window.__blocked); ok(blocked.includes("203.0.113.50"), "attacker 203.0.113.50 was blocked via the OS firewall agent: " + JSON.stringify(blocked));
+ok(/BLOCKED/.test(await dp.locator("#view").innerText()), "feed shows BLOCKED");
+await dp.goto(`${BASE}#/alerts`); await dp.waitForSelector("table", { timeout: 6000 }); ok((await dp.locator("tbody tr").count()) >= 1, "alert raised for the monitor detection");
+await dp.goto(`${BASE}#/prevention`); await dp.waitForSelector("text=203.0.113.50", { timeout: 6000 }); ok(true, "attacker listed in quarantine");
+ok(derr.length === 0, "no page errors in desktop mode " + derr.join(";"));
+await dctx.close();
 
 console.log("— mobile layout");
-const m = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true }); const mp = await m.newPage();
+const m = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true }); await probe(m); const mp = await m.newPage();
 await mp.goto(`${BASE}#/dashboard`); await mp.waitForSelector("#page > *"); await mp.click("#burger"); await mp.waitForTimeout(350);
 ok(await mp.locator(".sidebar").evaluate((e) => e.getBoundingClientRect().left >= 0), "mobile drawer opens");
 const overflow = await mp.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(overflow <= 2, `no horizontal overflow on phone (${overflow}px)`);

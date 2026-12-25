@@ -124,12 +124,15 @@ export function firewallRule(attack, ip = "192.168.1.150", service = "http", pro
 }
 
 const plusDays = (n) => fmtDate(new Date(Date.now() + n * 86400e3));
+const plusMinutes = (n) => fmtDate(new Date(Date.now() + n * 60e3));
 export const prevention = {
-  async record(a, ts = null) {
+  async record(a, ts = null, opts = {}) {
     const id = await db.add("prevention_actions", { timestamp: ts || now(), attack_type: a.attack_type, severity: a.severity, confidence: a.confidence,
       source_ip: a.source_ip, target_service: a.target_service, action_taken: a.action_taken, mitigation_rule: a.mitigation_rule, status: "ACTIVE", notes: a.notes || "" });
-    if (["Critical", "High"].includes(a.severity) || a.action_taken.includes("QUARANTINE") || a.action_taken.includes("BLOCK"))
-      await upsertIp({ ip_address: a.source_ip, threat_category: a.attack_type, severity: a.severity, expires_at: plusDays(1), notes: `Blocked by ${a.action_taken} (${a.attack_type})` });
+    const quarantine = opts.quarantine ?? (["Critical", "High"].includes(a.severity) || a.action_taken.includes("QUARANTINE") || a.action_taken.includes("BLOCK"));
+    if (quarantine)
+      await upsertIp({ ip_address: a.source_ip, threat_category: a.attack_type, severity: a.severity, expires_at: opts.expiresMin ? plusMinutes(opts.expiresMin) : plusDays(1),
+        enforced: !!opts.enforced, notes: `Blocked by ${a.action_taken} (${a.attack_type})` });
     log("INFO", `Prevention action executed: ${a.action_taken} on ${a.source_ip} (${a.attack_type})`);
     return id;
   },
@@ -139,7 +142,7 @@ export const prevention = {
     for (const r of await db.all("quarantined_ips")) if (r.ip_address === ip) await db.put("quarantined_ips", { ...r, status: "UNBLOCKED" });
     for (const r of await db.all("prevention_actions")) if (r.source_ip === ip) await db.put("prevention_actions", { ...r, status: "RESOLVED" });
   },
-  manual: (ip, threat, severity, notes) => upsertIp({ ip_address: ip, threat_category: threat, severity, expires_at: plusDays(7), notes }),
+  manual: (ip, threat, severity, notes, enforced = false) => upsertIp({ ip_address: ip, threat_category: threat, severity, expires_at: plusDays(7), enforced, notes }),
   async stats() {
     const acts = await db.all("prevention_actions"), ips = await db.all("quarantined_ips");
     return { total_actions: acts.length, active_blocks: ips.filter((r) => r.status === "BLOCKED").length,
@@ -149,7 +152,7 @@ export const prevention = {
 };
 async function upsertIp(o) {
   const ex = (await db.all("quarantined_ips")).find((r) => r.ip_address === o.ip_address);
-  if (ex) return db.put("quarantined_ips", { ...ex, threat_category: o.threat_category, severity: o.severity, status: "BLOCKED", notes: o.notes });
+  if (ex) return db.put("quarantined_ips", { ...ex, threat_category: o.threat_category, severity: o.severity, status: "BLOCKED", notes: o.notes, enforced: !!o.enforced, expires_at: o.expires_at ?? ex.expires_at });
   return db.add("quarantined_ips", { ...o, blocked_at: now(), status: "BLOCKED" });
 }
 

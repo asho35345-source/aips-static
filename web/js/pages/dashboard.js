@@ -1,22 +1,23 @@
-import { history, alerts, prevention } from "../services.js";
+import { history, alerts, prevention, since } from "../services.js";
 import { globalImportances } from "../engine.js";
 import { CAT_COLORS, SEVERITY_COLORS, CATEGORY_INFO } from "../config.js";
 import { area, donut, bars, heatmap, xy, hbars } from "../charts.js";
 import { card, metric, statusCard, pill, emptyState, table, pct, fmtInt, esc, $ } from "../util.js";
 
-function threatLevel(st) {
+// Threat level reflects the LAST 24 HOURS (a lifetime ratio would stay "critical" forever).
+function threatLevel(st, recent) {
   if (!st.total) return ["NO DATA", "blue"];
-  const ratio = st.attacks / st.total;
-  if (st.critical > 0 && ratio > 0.3) return ["CRITICAL", "red"];
-  if (ratio > 0.3 || st.critical > 0) return ["HIGH", "red"];
-  if (ratio > 0.1) return ["ELEVATED", "amber"];
+  const crit = recent.filter((r) => r.severity === "Critical").length;
+  if (crit >= 3) return ["CRITICAL", "red"];
+  if (crit > 0 || recent.filter((r) => r.severity === "High").length >= 3) return ["HIGH", "red"];
+  if (recent.length > 0) return ["ELEVATED", "amber"];
   return ["LOW", "green"];
 }
 
 export default async function dashboard(root, ctx) {
   const { t, settings, data } = ctx, mt = data.metrics, best = mt.models[mt.best_model];
-  const [st, al, pv, hourly] = await Promise.all([history.stats(), alerts.stats(), prevention.stats(), history.hourly(24)]);
-  const [lvl, lvlKind] = threatLevel(st);
+  const [st, al, pv, hourly, recent] = await Promise.all([history.stats(), alerts.stats(), prevention.stats(), history.hourly(24), history.fetch({ verdict: "Attacks", since: since("Last 24 hours") })]);
+  const [lvl, lvlKind] = threatLevel(st, recent);
 
   let html = `<div class="grid cols-5">
     ${statusCard(t("label.threat_level"), pill(lvl, lvlKind))}

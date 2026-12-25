@@ -1,4 +1,6 @@
 import { prevention, firewallRule, STATUSES } from "../services.js";
+import { enforceBlock, enforceUnblock, canEnforce } from "../enforce.js";
+import { isPublicIp } from "../monitor-core.js";
 import { FIREWALL_FORMATS, SEVERITIES } from "../config.js";
 import { card, metric, tabsHtml, wireTabs, table, statusPill, sevPill, select, field, esc, $, toast, copyText, radioGroup, wireRadios, pill, emptyState } from "../util.js";
 
@@ -24,7 +26,9 @@ export default async function page(root, ctx) {
   $("#g-copy", root).onclick = () => copyText($("#g-out", root).textContent);
   $("#m-add", root).onclick = async () => {
     const ip = $("#m-ip", root).value.trim(); if (!/^[0-9a-fA-F:.]{3,45}$/.test(ip)) return toast("Enter a valid IP address", "⚠️");
-    await prevention.manual(ip, $("#m-thr", root).value, $("#m-sev", root).value, $("#m-note", root).value); toast(`${ip} blocked`, "🚫"); ctx.rerender();
+    let enforced = false, msg = "recorded";
+    if (canEnforce() && settings.enforce_blocks) { if (isPublicIp(ip)) { const r = await enforceBlock(ip); enforced = !!r.ok; msg = r.ok ? "blocked in the OS firewall" : `not enforced: ${r.error}`; } else msg = "LAN address: recorded only"; }
+    await prevention.manual(ip, $("#m-thr", root).value, $("#m-sev", root).value, $("#m-note", root).value, enforced); toast(`${ip} — ${msg}`, enforced ? "🚫" : "ℹ️"); ctx.rerender();
   };
-  root.querySelectorAll("[data-unblock]").forEach((b) => (b.onclick = async () => { await prevention.unquarantine(b.dataset.unblock); toast("IP unblocked", "🔓"); ctx.rerender(); }));
+  root.querySelectorAll("[data-unblock]").forEach((b) => (b.onclick = async () => { await enforceUnblock(b.dataset.unblock); await prevention.unquarantine(b.dataset.unblock); toast("IP unblocked", "🔓"); ctx.rerender(); }));
 }

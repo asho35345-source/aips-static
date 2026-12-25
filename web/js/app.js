@@ -7,9 +7,14 @@ import { initModel } from "./engine.js";
 import { initSamples } from "./samples.js";
 import { seedDemo } from "./workflow.js";
 import { $, $$, esc, toast } from "./util.js";
+import { isInstalledApp, hasMonitor } from "./platform.js";
+import { startConnectivity, setRequireInternet, refreshConnectivityUi } from "./online.js";
+import { monitor } from "./monitor-service.js";
 
-const ROUTES = [["dashboard", "📊"], ["prevention", "🛡️"], ["stream", "📡"], ["detection", "🔬"], ["csv", "📁"], ["intel", "🧬"], ["copilot", "🤖"], ["history", "🗂️"], ["alerts", "🔔"], ["settings", "⚙️"], ["about", "📚"], ["get", "📲"]];
-const PAGES = Object.fromEntries(ROUTES.map(([r]) => [r, () => import(`./pages/${r}.js`)]));
+const ALL_ROUTES = [["dashboard", "📊"], ["prevention", "🛡️"], ["monitor", "🖥️"], ["stream", "📡"], ["detection", "🔬"], ["csv", "📁"], ["intel", "🧬"], ["copilot", "🤖"], ["history", "🗂️"], ["alerts", "🔔"], ["settings", "⚙️"], ["about", "📚"], ["get", "📲"]];
+// Inside an installed app (desktop / Android / installed PWA) the "install / download" page makes no sense → hidden.
+const ROUTES = ALL_ROUTES.filter(([r]) => !(r === "get" && isInstalledApp()));
+const PAGES = Object.fromEntries(ALL_ROUTES.map(([r]) => [r, () => import(`./pages/${r}.js`)]));
 
 let settings = loadSettings(), data = null, cleanup = null, deferredPrompt = null, token = 0;
 const pwa = {
@@ -26,7 +31,7 @@ function applySettings(next, persist = true) {
   document.documentElement.dataset.theme = settings.theme;
   document.documentElement.classList.toggle("reduce-motion", !!settings.reduce_motion);
   const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#090d18";
-  if (data) { buildNav(); }
+  if (data) { buildNav(); setRequireInternet(settings.require_internet); refreshConnectivityUi(); }
 }
 
 const ctx = {
@@ -35,7 +40,7 @@ const ctx = {
   seed: () => seedDemo(settings, 150),
 };
 
-function currentRoute() { const r = (location.hash.replace(/^#\/?/, "") || "dashboard").split("?")[0]; return PAGES[r] ? r : "dashboard"; }
+function currentRoute() { const r = (location.hash.replace(/^#\/?/, "") || "dashboard").split("?")[0]; return PAGES[r] && ROUTES.some(([x]) => x === r) ? r : "dashboard"; }
 
 function buildNav() {
   const cur = currentRoute();
@@ -70,6 +75,8 @@ async function route() {
 
 async function boot() {
   applySettings({}, false);
+  let cfg = {}; try { cfg = await (await fetch("data/config.json")).json(); } catch { /* defaults */ }
+  startConnectivity({ probe: cfg.internetProbe, requireInternet: settings.require_internet });   // first, so the "no internet" screen also covers a failed load
   try {
     const get = async (f) => { const r = await fetch(`data/${f}`); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.json(); };
     const [model, metrics, samples, intel] = await Promise.all([get("model.json"), get("metrics.json"), get("samples.json"), get("intel.json")]);
@@ -84,6 +91,7 @@ async function boot() {
   $("#top-install").onclick = () => (deferredPrompt ? pwa.prompt() : ctx.go("get"));
   if (matchMedia("(display-mode: standalone)").matches) $("#top-install").remove();
   await route();
+  if (hasMonitor() && settings.monitor_autostart) monitor.start(() => settings);
   registerSW();
   log("INFO", "App started");
 }

@@ -27,6 +27,9 @@ const en = {
   "settings.appearance": "Appearance", "settings.policy": "Prevention & Mitigation Policy", "settings.saved": "Settings saved and applied.", "settings.data": "Data & Backup",
   "empty.no_detections": "No detections yet", "empty.hint_run": "Run analyses on Deep Packet Inspection, Live Stream or CSV pages — or generate demo data.",
   "btn.demo": "Generate demo data",
+  "nav.monitor": "Live Device Monitor", "monitor.title": "Live Device Monitor", "monitor.subtitle": "Watches this computer's real network connections and blocks attackers.",
+  "offline.title": "No internet connection", "offline.msg": "AI Prevention System needs an internet connection. Check your Wi-Fi or mobile data, then try again.", "offline.retry": "Try again", "offline.checking": "Checking…", "offline.connected": "Online", "offline.disconnected": "Offline",
+  "settings.monitor": "Device monitoring & blocking", "settings.network": "Network",
 };
 const ar = {
   "app.name": "نظام الوقاية بالذكاء الاصطناعي", "app.tagline": "كشف ومنع التسلل بالذكاء الاصطناعي — يعمل بالكامل داخل متصفحك",
@@ -56,6 +59,9 @@ const ar = {
   "settings.appearance": "المظهر", "settings.policy": "سياسة المنع والتصدي التلقائي", "settings.saved": "تم حفظ الإعدادات وتطبيقها.", "settings.data": "البيانات والنسخ الاحتياطي",
   "empty.no_detections": "لا توجد عمليات كشف بعد", "empty.hint_run": "شغّل تحليل من صفحة الفحص العميق أو البث المباشر أو CSV — أو ولّد بيانات تجريبية.",
   "btn.demo": "توليد بيانات تجريبية",
+  "nav.monitor": "مراقبة الجهاز المباشرة", "monitor.title": "مراقبة الجهاز المباشرة", "monitor.subtitle": "بتراقب اتصالات الشبكة الحقيقية على الجهاز وبتحظر المهاجمين.",
+  "offline.title": "لا يوجد اتصال بالإنترنت", "offline.msg": "نظام الوقاية بالذكاء الاصطناعي محتاج اتصال بالإنترنت. اتأكد من الواي فاي أو بيانات الموبايل وحاول تاني.", "offline.retry": "إعادة المحاولة", "offline.checking": "جارٍ الفحص…", "offline.connected": "متصل", "offline.disconnected": "غير متصل",
+  "settings.monitor": "مراقبة الجهاز والحظر", "settings.network": "الشبكة",
 };
 const dict = { en, ar };
 let lang = "en";

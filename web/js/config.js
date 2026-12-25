@@ -35,6 +35,11 @@ export const DEFAULT_SETTINGS = {
   logging_enabled: true,
   pdf_reports_enabled: true,
   excel_export_enabled: true,
+  require_internet: true,                 // show a "no internet" screen and pause the app while offline
+  monitor_autostart: true,                // desktop app: start watching this device automatically
+  monitor_interval_sec: 3,
+  enforce_blocks: true,                   // desktop app: really block hostile public IPs in the OS firewall (needs admin)
+  block_minutes: 60,
 };
 
 export const THEMES = ["SOC Midnight", "Dark", "Light", "Cyber Neon", "Blue Matrix"];
